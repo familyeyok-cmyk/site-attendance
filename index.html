@@ -12031,6 +12031,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     WORKER_PROF: 'site_worker_prof',
     WORKER_SEQ: 'site_w_seq',
     ROSTER_V3: 'site_roster_v3',
+    ROSTER_SEED_VER: 'site_roster_seed_ver',
+    CFG_SEED_VER: 'site_cfg_seed_ver',
     ROSTER_V2_LEGACY: 'site_roster_v2',
     PAYROLL_CFG: 'site_payroll_cfg',
     PIN_CFG: 'site_pin_cfg',
@@ -12132,21 +12134,72 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return 'OTHER';
   }
 
+  const CURRENT_ROSTER_SEED_VER = '2026-12-20-sheet-v3';
+  const CURRENT_CFG_SEED_VER = '2026-12-20-shift0900-pk7h';
+
   function loadRoster(defaultRoster) {
     const v3 = getJSON(KEYS.ROSTER_V3, null);
-    if (Array.isArray(v3) && v3.length > 0) return v3;
+    if (Array.isArray(v3) && v3.length > 0) {
+      if (getRaw(KEYS.ROSTER_SEED_VER) !== CURRENT_ROSTER_SEED_VER) {
+        // Migrate legacy pre-P001 default roster cleanly to the latest sheet roster while preserving any custom workers
+        const isLegacySeed = v3.some(r => r.id === 'BC001' || r.id === 'B009');
+        let next;
+        if (isLegacySeed) {
+          const legacyIds = new Set(['C001','C002','C003','C004','C005','C006','M001','M002','BC001','B001','B002','B003','B004','B005','B006','B007','B008','B009']);
+          const extras = v3.filter(r => !legacyIds.has(String(r.id).toUpperCase()));
+          next = defaultRoster.map(r => ({ ...r })).concat(extras);
+        } else {
+          next = v3.slice();
+          const existing = new Set(next.map(r => String(r.id).toUpperCase()));
+          (defaultRoster || []).forEach(d => {
+            if (!existing.has(String(d.id).toUpperCase())) {
+              next.push({ ...d });
+              existing.add(String(d.id).toUpperCase());
+            }
+          });
+        }
+        saveRoster(next);
+        setRaw(KEYS.ROSTER_SEED_VER, CURRENT_ROSTER_SEED_VER);
+        return next;
+      }
+      return v3;
+    }
     const legacy = getRaw(KEYS.ROSTER_V2_LEGACY);
     const parsed = parseLegacyRosterString(legacy, defaultRoster);
     if (parsed && parsed.length > 0) {
-      setJSON(KEYS.ROSTER_V3, parsed);
+      saveRoster(parsed);
+      setRaw(KEYS.ROSTER_SEED_VER, CURRENT_ROSTER_SEED_VER);
       return parsed;
     }
+    setRaw(KEYS.ROSTER_SEED_VER, CURRENT_ROSTER_SEED_VER);
     return defaultRoster.map(r => ({ ...r }));
+  }
+
+  function loadPayrollCfg(defaultCfg) {
+    const saved = getJSON(KEYS.PAYROLL_CFG, null);
+    if (!saved) {
+      setRaw(KEYS.CFG_SEED_VER, CURRENT_CFG_SEED_VER);
+      return Object.assign({}, defaultCfg);
+    }
+    if (getRaw(KEYS.CFG_SEED_VER) !== CURRENT_CFG_SEED_VER) {
+      // Upgrade old default 08:00/9h config to new 09:00 / CN&MY 8h / PK 7h site rules
+      const upgraded = Object.assign({}, defaultCfg, saved);
+      if (saved.shiftIn === '08:00' && Number(saved.stdHours) === 9) {
+        upgraded.shiftIn = defaultCfg.shiftIn;
+        upgraded.shiftOut = defaultCfg.shiftOut;
+        upgraded.stdHours = defaultCfg.stdHours;
+      }
+      setJSON(KEYS.PAYROLL_CFG, upgraded);
+      setRaw(KEYS.CFG_SEED_VER, CURRENT_CFG_SEED_VER);
+      return upgraded;
+    }
+    return Object.assign({}, defaultCfg, saved);
   }
 
   function saveRoster(roster) {
     setJSON(KEYS.ROSTER_V3, roster);
     setRaw(KEYS.ROSTER_V2_LEGACY, roster.map(r => `${r.id}:${r.name}`).join(', '));
+    setRaw(KEYS.ROSTER_SEED_VER, CURRENT_ROSTER_SEED_VER);
   }
 
   function buildBackupPayload(defaultRoster, defaultCfg) {
@@ -12207,6 +12260,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     setJSON,
     loadRoster,
     saveRoster,
+    loadPayrollCfg,
     parseLegacyRosterString,
     inferNatCode,
     buildBackupPayload,
@@ -12220,34 +12274,38 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   'use strict';
 
   const DEFAULT_ROSTER = [
-    { id: 'C001', name: '严训 / YAN XUN', role: 'Welder', nat: 'C', customRate: null },
-    { id: 'C002', name: '王帅 / WANG SHUAI', role: 'Management', nat: 'C', customRate: null },
-    { id: 'C003', name: '刘鸿鑫 / LIU HONGXIN', role: 'Management', nat: 'C', customRate: null },
-    { id: 'C004', name: '董斌 / DONG BIN', role: 'Management', nat: 'C', customRate: null },
-    { id: 'C005', name: '林慧峰 / LIN HUIFENG', role: 'Management', nat: 'C', customRate: null },
-    { id: 'C006', name: '茹洪福 / RU HONG FU', role: 'Pipe Fitter', nat: 'C', customRate: null },
-    { id: 'M001', name: '摸嗨命 / MUHAIMIN BIN MULKIN', role: 'Welder', nat: 'M', customRate: null },
-    { id: 'M002', name: '汗呐 / HANNAR BIN HALID', role: 'Welder', nat: 'M', customRate: null },
-    { id: 'BC001', name: '一凡 / AHMED IRFAN', role: 'Forklift', nat: 'P', customRate: null },
-    { id: 'B001', name: '哈桑 / HASSAN ALI', role: 'General', nat: 'P', customRate: null },
-    { id: 'B002', name: '沙加 / KHAN SAJJAD', role: 'General', nat: 'P', customRate: null },
-    { id: 'B003', name: '阿沙 / ALI ARSHAD', role: 'General', nat: 'P', customRate: null },
-    { id: 'B004', name: '乌马 / ALI UMAR', role: 'General', nat: 'P', customRate: null },
-    { id: 'B005', name: '塔希 / ALI TAHIR', role: 'General', nat: 'P', customRate: null },
-    { id: 'B006', name: '努比 / MD.NURNOBI', role: 'General', nat: 'B', customRate: null },
-    { id: 'B007', name: '阿扎 / ALI IAZAZ', role: 'General', nat: 'P', customRate: null },
-    { id: 'B008', name: '尼卡 / ULLAH NIKAT', role: 'General', nat: 'P', customRate: null },
-    { id: 'B009', name: '瓦克 / AHMED WAQRAN', role: 'General', nat: 'P', customRate: null }
+    { id: 'C001', name: '严训 / YAN XUN', role: '焊工 Welder', nat: 'C', customRate: null },
+    { id: 'C002', name: '王帅 / WANG SHUAI', role: '采购/出纳 Purchasing/Cashier', nat: 'C', customRate: null },
+    { id: 'C003', name: '刘鸿鑫 / LIU HONGXIN', role: '采购/后勤 Purchasing/Logistics', nat: 'C', customRate: null },
+    { id: 'C004', name: '董斌 / DONG BIN', role: '管理 Management', nat: 'C', customRate: null },
+    { id: 'C005', name: '林慧峰 / LIN HUIFENG', role: '现场人员 Site Staff', nat: 'C', customRate: null },
+    { id: 'C006', name: '茹洪福 / RU HONG FU', role: '管道工 Pipe Fitter', nat: 'C', customRate: null },
+    { id: 'C007', name: '朱章彤 / ZHU ZHANGTONG', role: '管道工 Pipe Fitter', nat: 'C', customRate: null },
+    { id: 'C008', name: '涂志清 / TU ZHIQING', role: '管道工 Pipe Fitter', nat: 'C', customRate: null },
+    { id: 'M001', name: '摸嗨命 / MUHAIMIN BIN MULKIN', role: '马来焊工 · 带班 Malay Welder (Leader)', nat: 'M', customRate: null },
+    { id: 'M002', name: '汗呐 / HANNAR BIN HALID', role: '马来焊工 Malay Welder', nat: 'M', customRate: null },
+    { id: 'P001', name: '哈桑 / HASSAN ALI', role: '小工 General Worker', nat: 'P', customRate: null },
+    { id: 'P002', name: '沙加 / KHAN SAJJAD', role: '小工 General Worker', nat: 'P', customRate: null },
+    { id: 'P003', name: '阿沙 / ALI ARSHAD', role: '小工 General Worker', nat: 'P', customRate: null },
+    { id: 'P004', name: '乌马 / ALI UMAR', role: '小工 General Worker', nat: 'P', customRate: null },
+    { id: 'P005', name: '塔希 / ALI TAHIR', role: '小工 General Worker', nat: 'P', customRate: null },
+    { id: 'P006', name: '尼卡 / ULLAH NIKAT', role: '小工 General Worker', nat: 'P', customRate: null },
+    { id: 'P010', name: '一凡 / AHMED IRFAN', role: '叉车司机 Forklift Operator', nat: 'P', customRate: null }
   ];
 
   const DEFAULT_PAYROLL_CFG = {
-    shiftIn: '08:00',
+    shiftIn: '09:00',
     shiftOut: '18:00',
-    stdHours: 9,
+    pkShiftOut: '17:30',
+    stdHours: 8,
+    pkStdHours: 7,
     lateGraceMins: 0,
     deductLunch: true,
     lunchStart: '12:00',
     lunchEnd: '13:00',
+    deductPkBreak: true,
+    pkBreakStart: '15:00',
+    pkBreakEnd: '15:30',
     rateM: 22,
     rateP: 14,
     rateB: 14,
@@ -12468,24 +12526,30 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return { type: 'WEEKDAY', isDouble: false };
   }
 
+  function calculateBreakOverlapHours(inTs, outTs, shiftDate, startStr, endStr) {
+    const startTs = combineDateTimeTs(shiftDate, startStr);
+    const endTs = combineDateTimeTs(shiftDate, endStr);
+    if (endTs <= startTs) return 0;
+    const overlapMs = Math.max(0, Math.min(outTs, endTs) - Math.max(inTs, startTs));
+    return overlapMs / 3600000;
+  }
+
   function calculateLunchOverlapHours(inTs, outTs, shiftDate, cfg) {
     const c = Object.assign({}, DEFAULT_PAYROLL_CFG, cfg || {});
     if (c.deductLunch === false) return 0;
-    const lunchStartTs = combineDateTimeTs(shiftDate, c.lunchStart || '12:00');
-    const lunchEndTs = combineDateTimeTs(shiftDate, c.lunchEnd || '13:00');
-    if (lunchEndTs <= lunchStartTs) return 0;
-    const overlapMs = Math.max(0, Math.min(outTs, lunchEndTs) - Math.max(inTs, lunchStartTs));
-    return overlapMs / 3600000;
+    return calculateBreakOverlapHours(inTs, outTs, shiftDate, c.lunchStart || '12:00', c.lunchEnd || '13:00');
   }
 
   function calculateDailyPay(workerId, shiftDate, firstIn, lastOut, cfg, roster) {
     const c = Object.assign({}, DEFAULT_PAYROLL_CFG, cfg || {});
     const nat = getNationalityInfo(workerId, c, roster);
+    const isPK = nat.natGroup === 'P';
     const dayInfo = getDayType(shiftDate, c);
-    const stdHours = Number(c.stdHours) || 9;
+    const stdHours = isPK ? (Number(c.pkStdHours) || 7) : (Number(c.stdHours) || 8);
     const graceMins = Math.max(0, Number(c.lateGraceMins) || 0);
-    const shiftInTs = combineDateTimeTs(shiftDate, c.shiftIn || '08:00');
-    const shiftOutTs = combineDateTimeTs(shiftDate, c.shiftOut || '18:00');
+    const shiftInTs = combineDateTimeTs(shiftDate, c.shiftIn || '09:00');
+    const shiftOutStr = isPK ? (c.pkShiftOut || '17:30') : (c.shiftOut || '18:00');
+    const shiftOutTs = combineDateTimeTs(shiftDate, shiftOutStr);
 
     let lateMins = 0;
     if (firstIn) {
@@ -12499,6 +12563,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         dayInfo,
         rawHours: 0,
         lunchDeducted: 0,
+        pkBreakDeducted: 0,
         netHours: 0,
         regHours: 0,
         ot15Hours: 0,
@@ -12517,7 +12582,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
     const rawHours = Math.max(0, (lastOut.ts - firstIn.ts) / 3600000);
     const lunchDeducted = calculateLunchOverlapHours(firstIn.ts, lastOut.ts, shiftDate, c);
-    const netHours = Math.max(0, Number((rawHours - lunchDeducted).toFixed(2)));
+    const pkBreakDeducted = (isPK && c.deductPkBreak !== false)
+      ? calculateBreakOverlapHours(firstIn.ts, lastOut.ts, shiftDate, c.pkBreakStart || '15:00', c.pkBreakEnd || '15:30')
+      : 0;
+    const netHours = Math.max(0, Number((rawHours - lunchDeducted - pkBreakDeducted).toFixed(2)));
 
     let regHours = 0;
     let ot15Hours = 0;
@@ -12538,6 +12606,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       dayInfo,
       rawHours: Number(rawHours.toFixed(2)),
       lunchDeducted: Number(lunchDeducted.toFixed(2)),
+      pkBreakDeducted: Number(pkBreakDeducted.toFixed(2)),
       netHours,
       regHours: Number(regHours.toFixed(2)),
       ot15Hours: Number(ot15Hours.toFixed(2)),
@@ -13300,6 +13369,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   const Scan = global.SiteScanner;
 
   const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1XNrOkgzblXiJ62xoOqKdCtV1mToZRYAq2prifHxTE3A/edit';
+  const DEFAULT_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbx-1YXetTOdOHtIo4_EQgZICFITNzQeRdvhlzDA9S8LuPlk7pDYXqI5RDQEDaICo6Sv/exec';
 
   const state = {
     mode: 'admin',
@@ -13311,7 +13381,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     roster: [],
     cfg: { ...C.DEFAULT_PAYROLL_CFG },
     pinCfg: { enabled: false, pin: '8888' },
-    syncCfg: { sheetUrl: DEFAULT_SHEET_URL, webhookUrl: '' },
+    syncCfg: { sheetUrl: DEFAULT_SHEET_URL, webhookUrl: DEFAULT_WEBHOOK_URL },
     pinUnlocked: false,
     activePunch: null,
     qrTimer: null,
@@ -13386,9 +13456,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
     state.lang = S.getRaw(S.KEYS.LANG) || 'zh';
     state.roster = S.loadRoster(C.DEFAULT_ROSTER);
-    state.cfg = Object.assign({}, C.DEFAULT_PAYROLL_CFG, S.getJSON(S.KEYS.PAYROLL_CFG, {}));
+    state.cfg = S.loadPayrollCfg(C.DEFAULT_PAYROLL_CFG);
     state.pinCfg = Object.assign({ enabled: false, pin: '8888' }, S.getJSON(S.KEYS.PIN_CFG, {}));
-    state.syncCfg = Object.assign({ sheetUrl: DEFAULT_SHEET_URL, webhookUrl: '' }, S.getJSON(S.KEYS.SYNC_CFG, {}));
+    const savedSync = S.getJSON(S.KEYS.SYNC_CFG, {}) || {};
+    state.syncCfg = {
+      sheetUrl: savedSync.sheetUrl || DEFAULT_SHEET_URL,
+      webhookUrl: savedSync.webhookUrl || DEFAULT_WEBHOOK_URL
+    };
 
     const today = C.getDateStr(Date.now());
     const viewDateEl = document.getElementById('viewDateInput');
@@ -13436,12 +13510,16 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   function syncCfgToInputs() {
     if (!document.getElementById('shiftInInput')) return;
-    document.getElementById('shiftInInput').value = state.cfg.shiftIn || '08:00';
+    document.getElementById('shiftInInput').value = state.cfg.shiftIn || '09:00';
     document.getElementById('shiftOutInput').value = state.cfg.shiftOut || '18:00';
-    document.getElementById('stdHoursInput').value = state.cfg.stdHours ?? 9;
+    document.getElementById('stdHoursInput').value = state.cfg.stdHours ?? 8;
+    const pkStdEl = document.getElementById('pkStdHoursInput');
+    if (pkStdEl) pkStdEl.value = state.cfg.pkStdHours ?? 7;
     document.getElementById('lateGraceInput').value = state.cfg.lateGraceMins ?? 0;
     document.getElementById('lunchStartInput').value = state.cfg.lunchStart || '12:00';
     document.getElementById('lunchEndInput').value = state.cfg.lunchEnd || '13:00';
+    const pkBreakChk = document.getElementById('deductPkBreakChk');
+    if (pkBreakChk) pkBreakChk.checked = state.cfg.deductPkBreak !== false;
     document.getElementById('rateM').value = state.cfg.rateM ?? 22;
     document.getElementById('rateP').value = state.cfg.rateP ?? 14;
     document.getElementById('rateB').value = state.cfg.rateB ?? 14;
@@ -13457,7 +13535,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     const sUrlEl = document.getElementById('googleSheetUrlInput');
     const wUrlEl = document.getElementById('syncWebhookInput');
     if (sUrlEl) sUrlEl.value = state.syncCfg.sheetUrl || DEFAULT_SHEET_URL;
-    if (wUrlEl) wUrlEl.value = state.syncCfg.webhookUrl || '';
+    if (wUrlEl) wUrlEl.value = state.syncCfg.webhookUrl || DEFAULT_WEBHOOK_URL;
   }
 
   function checkNetwork() {
@@ -13732,13 +13810,25 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     hintEl.textContent = `${info.label} · ${rateStr}`;
   }
 
+  function ensureSelectOption(selEl, val) {
+    if (!selEl || !val) return;
+    const exists = Array.from(selEl.options).some(o => o.value === val);
+    if (!exists) {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = val;
+      selEl.appendChild(opt);
+    }
+    selEl.value = val;
+  }
+
   function onQuickSelectWorker() {
     const id = document.getElementById('quickWorkerSelect').value;
     const found = state.roster.find(x => x.id === id);
     if (!found) return;
     document.getElementById('wId').value = found.id;
     document.getElementById('wName').value = found.name;
-    document.getElementById('wRole').value = found.role || 'General';
+    ensureSelectOption(document.getElementById('wRole'), found.role || '小工 General Worker');
     updateNatHint();
   }
 
@@ -14222,7 +14312,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function saveSyncCfg() {
     state.syncCfg = {
       sheetUrl: document.getElementById('googleSheetUrlInput')?.value.trim() || DEFAULT_SHEET_URL,
-      webhookUrl: document.getElementById('syncWebhookInput')?.value.trim() || ''
+      webhookUrl: document.getElementById('syncWebhookInput')?.value.trim() || DEFAULT_WEBHOOK_URL
     };
     S.setJSON(S.KEYS.SYNC_CFG, state.syncCfg);
     showToast('✅ ' + tr('toastSaved'));
@@ -14662,7 +14752,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     document.getElementById('rfOriginalId').value = item.id;
     document.getElementById('rfId').value = item.id;
     document.getElementById('rfName').value = item.name;
-    document.getElementById('rfRole').value = item.role || 'General';
+    ensureSelectOption(document.getElementById('rfRole'), item.role || '小工 General Worker');
     document.getElementById('rfNat').value = item.nat || 'P';
     document.getElementById('rfCustomRate').value = (item.customRate !== null && item.customRate !== undefined) ? item.customRate : '';
     document.getElementById('rosterFormBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -14730,13 +14820,18 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   // ===== Config, Export & Backup =====
   function savePayrollCfg() {
     state.cfg = {
-      shiftIn: document.getElementById('shiftInInput').value || '08:00',
+      shiftIn: document.getElementById('shiftInInput').value || '09:00',
       shiftOut: document.getElementById('shiftOutInput').value || '18:00',
-      stdHours: parseFloat(document.getElementById('stdHoursInput').value || '9'),
+      pkShiftOut: state.cfg.pkShiftOut || '17:30',
+      stdHours: parseFloat(document.getElementById('stdHoursInput').value || '8'),
+      pkStdHours: parseFloat(document.getElementById('pkStdHoursInput')?.value || '7'),
       lateGraceMins: parseInt(document.getElementById('lateGraceInput').value || '0', 10) || 0,
       lunchStart: document.getElementById('lunchStartInput').value || '12:00',
       lunchEnd: document.getElementById('lunchEndInput').value || '13:00',
       deductLunch: document.getElementById('deductLunchChk').checked,
+      deductPkBreak: document.getElementById('deductPkBreakChk') ? document.getElementById('deductPkBreakChk').checked : true,
+      pkBreakStart: state.cfg.pkBreakStart || '15:00',
+      pkBreakEnd: state.cfg.pkBreakEnd || '15:30',
       rateM: parseFloat(document.getElementById('rateM').value || '22'),
       rateP: parseFloat(document.getElementById('rateP').value || '14'),
       rateB: parseFloat(document.getElementById('rateB').value || '14'),
