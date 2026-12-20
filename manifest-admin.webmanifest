@@ -1,0 +1,24 @@
+{
+  "name": "工地主管考勤与计薪后台 Pro",
+  "short_name": "工地主管后台",
+  "description": "Supervisor Offline QR Verification, Attendance Patching & Payroll Console",
+  "start_url": "./admin.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F2F2F7",
+  "theme_color": "#007AFF",
+  "icons": [
+    {
+      "src": "./icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
