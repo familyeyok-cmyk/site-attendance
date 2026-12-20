@@ -113,6 +113,14 @@ body.worker-only-body {
   border-radius: 11px;
   margin-bottom: 12px;
 }
+.segmented-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--ios-fill);
+  padding: 3px;
+  border-radius: 11px;
+  margin-bottom: 12px;
+}
 .seg-btn {
   border: none;
   background: transparent;
@@ -583,6 +591,47 @@ input:checked + .slider:before { transform: translateX(20px); }
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+/* Editable Spreadsheet Table View */
+.sheet-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--ios-sep);
+  border-radius: 12px;
+}
+.sheet-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 12px;
+  background: #FFFFFF;
+}
+.sheet-table th {
+  background: #1E3A5F;
+  color: #FFFFFF;
+  font-weight: 700;
+  text-align: start;
+  padding: 8px 6px;
+  white-space: nowrap;
+}
+.sheet-table td {
+  padding: 6px 5px;
+  border-bottom: 0.5px solid var(--ios-sep);
+  vertical-align: middle;
+}
+.sheet-table tr:last-child td { border-bottom: none; }
+.sheet-table input, .sheet-table select {
+  padding: 6px 6px;
+  font-size: 12px;
+  border-radius: 8px;
+  min-width: 74px;
+}
+.sheet-table .cell-pay {
+  font-weight: 800;
+  color: #1A8735;
+  white-space: nowrap;
+}
+
 /* Print Mode: Only Print Pillar QR Posters */
 @media print {
   body * { visibility: hidden !important; }
@@ -698,8 +747,9 @@ input:checked + .slider:before { transform: translateX(20px); }
 <!-- ==================== 2. 后台与计薪页 ==================== -->
 <div id="panel-report" class="panel">
 
-  <div class="segmented-2">
+  <div class="segmented-3">
     <button type="button" class="seg-btn active" id="subViewDailyBtn" onclick="App.setReportSubView('daily')">单日管理与补卡</button>
+    <button type="button" class="seg-btn" id="subViewSheetBtn" onclick="App.setReportSubView('sheet')">📋 表格批量编辑</button>
     <button type="button" class="seg-btn" id="subViewRangeBtn" onclick="App.setReportSubView('range')">周期 / 月度工资表</button>
   </div>
 
@@ -754,6 +804,61 @@ input:checked + .slider:before { transform: translateX(20px); }
     <div class="ios-card">
       <div id="absentHeader" style="font-size:12.5px;font-weight:700;"></div>
       <div id="absentChips" class="absent-chips"></div>
+    </div>
+  </div>
+
+  <!-- Sub-view C: Editable Spreadsheet & Google Sheets Cloud Sync -->
+  <div id="sheetSubView" style="display:none;">
+    <div class="ios-card">
+      <div style="font-size:14px;font-weight:800;margin-bottom:8px;color:#1E3A5F;">☁️ Google 在线协同表格（4 表自动算薪）</div>
+      <div class="form-row">
+        <label for="googleSheetUrlInput">Google 表格链接（可修改为其他表格）</label>
+        <input type="text" id="googleSheetUrlInput" class="ltr" value="https://docs.google.com/spreadsheets/d/1XNrOkgzblXiJ62xoOqKdCtV1mToZRYAq2prifHxTE3A/edit" onchange="App.saveSyncCfg()">
+      </div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <button type="button" class="ios-btn btn-blue" onclick="App.openGoogleSheet()">🔗 打开 Google 表格</button>
+        <button type="button" class="ios-btn btn-green-soft" onclick="App.copyForGoogleSheet()">📋 复制今日行粘贴</button>
+      </div>
+      <div class="form-row" style="margin-top:10px;padding-top:10px;border-top:0.5px solid var(--ios-sep);">
+        <label for="syncWebhookInput">一键双向同步接口（Apps Script Web App 网址，选填）</label>
+        <input type="text" id="syncWebhookInput" class="ltr" placeholder="https://script.google.com/macros/s/.../exec" onchange="App.saveSyncCfg()">
+      </div>
+      <div class="grid-2">
+        <button type="button" class="ios-btn btn-blue-soft" style="padding:10px;font-size:13px;" onclick="App.pushToGoogleSheet()">⬆️ 推送到 Google 表格</button>
+        <button type="button" class="ios-btn btn-orange-soft" style="padding:10px;font-size:13px;" onclick="App.pullFromGoogleSheet()">⬇️ 从 Google 表格拉取</button>
+      </div>
+    </div>
+
+    <div class="sec-header">
+      <span>📊 本机考勤表格（改完自动算薪）</span>
+      <span class="ltr" id="sheetDateTag" style="color:var(--ios-blue);font-weight:800;"></span>
+    </div>
+    <div class="ios-card">
+      <div class="grid-2 form-row">
+        <div>
+          <select id="sheetAddWorkerSel"></select>
+        </div>
+        <div>
+          <button type="button" class="ios-btn btn-green" style="padding:10px;font-size:13px;" onclick="App.addSheetQuickRow()">➕ 表格新增一行</button>
+        </div>
+      </div>
+      <div class="sheet-table-wrap">
+        <table class="sheet-table">
+          <thead>
+            <tr>
+              <th>工号 / 姓名</th>
+              <th>楼层</th>
+              <th>上班 IN</th>
+              <th>下班 OUT</th>
+              <th>工时</th>
+              <th>薪资(RM)</th>
+              <th>备注</th>
+              <th>删</th>
+            </tr>
+          </thead>
+          <tbody id="sheetTableBody"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -11817,6 +11922,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       btnProxyIn: '代录上班 (IN)',
       btnProxyOut: '代录下班 (OUT)',
       viewDaily: '单日管理与补卡',
+      viewSheet: '表格批量编辑',
       viewRange: '周期 / 月度工资表',
       lblTotalPay: '选定日预估总薪资',
       lblRangePay: '周期预估总薪资',
@@ -11955,6 +12061,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       btnProxyIn: 'Proxy Check IN',
       btnProxyOut: 'Proxy Check OUT',
       viewDaily: 'Daily Edit & Patch',
+      viewSheet: 'Sheet Table Edit',
       viewRange: 'Range / Monthly Pay',
       lblTotalPay: 'Daily Estimated Pay',
       lblRangePay: 'Period Estimated Pay',
@@ -12093,6 +12200,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       btnProxyIn: 'Wakil Masuk (IN)',
       btnProxyOut: 'Wakil Keluar (OUT)',
       viewDaily: 'Sunting Harian',
+      viewSheet: 'Jadual Suntingan',
       viewRange: 'Ringkasan Bulanan',
       lblTotalPay: 'Anggaran Gaji Hari Ini',
       lblRangePay: 'Anggaran Gaji Tempoh',
@@ -12231,6 +12339,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       btnProxyIn: 'প্রক্সি প্রবেশ (IN)',
       btnProxyOut: 'প্রক্সি প্রস্থান (OUT)',
       viewDaily: 'দৈনিক সম্পাদনা',
+      viewSheet: 'টেবিল এডিট',
       viewRange: 'মাসিক / সময়কাল বেতন',
       lblTotalPay: 'দিনের আনুমানিক বেতন',
       lblRangePay: 'সময়কালের মোট বেতন',
@@ -12369,6 +12478,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       btnProxyIn: 'نمائندہ آمد (IN)',
       btnProxyOut: 'نمائندہ روانگی (OUT)',
       viewDaily: 'روزانہ ترمیم و حاضری',
+      viewSheet: 'جدول ترمیم',
       viewRange: 'ماہانہ / دورانیہ تنخواہ',
       lblTotalPay: 'آج کی متوقع تنخواہ',
       lblRangePay: 'دورانیے کی کل تنخواہ',
@@ -12485,7 +12595,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     ROSTER_V3: 'site_roster_v3',
     ROSTER_V2_LEGACY: 'site_roster_v2',
     PAYROLL_CFG: 'site_payroll_cfg',
-    PIN_CFG: 'site_pin_cfg'
+    PIN_CFG: 'site_pin_cfg',
+    SYNC_CFG: 'site_sync_cfg'
   };
 
   function getRaw(key) {
@@ -13238,6 +13349,121 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return (Array.isArray(logs) ? logs : []).filter(item => item.uid !== uid);
   }
 
+  // ===== Spreadsheet Inline Row Upsert & Google Sheets Sync Helpers =====
+  function upsertDailyRow(logs, row) {
+    const id = String(row.id || '').trim().toUpperCase();
+    const shiftDate = String(row.shiftDate || '').trim();
+    if (!id || !shiftDate) throw new Error('Worker ID and shiftDate required');
+
+    // Replace existing IN/OUT entries for (shiftDate, id) with edited spreadsheet row values
+    let next = (Array.isArray(logs) ? logs : []).filter(item =>
+      !(String(item.id).toUpperCase() === id && (item.shiftDate || item.dateStr) === shiftDate)
+    );
+
+    const floor = String(row.floor || '1F').trim();
+    const note = String(row.note || '').trim();
+    const name = String(row.name || id).trim();
+    const role = String(row.role || 'General').trim();
+    const inTime = String(row.inTime || '').trim();
+    const outTime = String(row.outTime || '').trim();
+
+    if (inTime) {
+      next = addManualPunch(next, {
+        id, name, role, type: 'IN', floor,
+        dateStr: shiftDate, shiftDate, timeStr: inTime,
+        note: note || '表格编辑'
+      });
+    }
+    if (outTime) {
+      // Handle overnight OUT when outTime < inTime by advancing calendar dateStr by 1 day while keeping shiftDate
+      let outDateStr = shiftDate;
+      if (inTime && timeStrToMins(outTime) < timeStrToMins(inTime)) {
+        const d = new Date(shiftDate + 'T12:00:00');
+        d.setDate(d.getDate() + 1);
+        outDateStr = getDateStr(d.getTime());
+      }
+      next = addManualPunch(next, {
+        id, name, role, type: 'OUT', floor,
+        dateStr: outDateStr, shiftDate, timeStr: outTime,
+        note: note || '表格编辑'
+      });
+    }
+    return next;
+  }
+
+  function deleteDailyRow(logs, workerId, shiftDate) {
+    const id = String(workerId || '').trim().toUpperCase();
+    return (Array.isArray(logs) ? logs : []).filter(item =>
+      !(String(item.id).toUpperCase() === id && (item.shiftDate || item.dateStr) === shiftDate)
+    );
+  }
+
+  function buildSheetsSyncPayload(allLogs, cfg, roster, filterDate) {
+    const c = Object.assign({}, DEFAULT_PAYROLL_CFG, cfg || {});
+    const rosterList = Array.isArray(roster) ? roster : DEFAULT_ROSTER;
+    const dates = filterDate
+      ? [filterDate]
+      : Array.from(new Set((allLogs || []).map(r => r.shiftDate || r.dateStr))).sort();
+
+    const rows = [];
+    dates.forEach(d => {
+      const summary = analyzeDate(allLogs, d, c, rosterList);
+      summary.people.forEach(p => {
+        const notes = Array.from(new Set(p.rawLogs.map(r => r.auditNote || r.source).filter(Boolean))).join(' / ');
+        rows.push({
+          shiftDate: d,
+          id: p.id,
+          name: p.name,
+          role: p.role,
+          floor: p.floor,
+          inTime: p.firstIn ? p.firstIn.timeStr.slice(0, 5) : '',
+          outTime: p.lastOut ? p.lastOut.timeStr.slice(0, 5) : '',
+          note: notes || '现场核销'
+        });
+      });
+    });
+
+    return { rows, roster: rosterList };
+  }
+
+  function buildSheetsPasteTSV(allLogs, cfg, roster, filterDate) {
+    const payload = buildSheetsSyncPayload(allLogs, cfg, roster, filterDate);
+    return payload.rows.map(r => [
+      r.shiftDate, r.id, r.name, r.role, r.floor, r.inTime, r.outTime
+    ].join('\t')).join('\n');
+  }
+
+  function mergeRemoteSheetData(localLogs, localRoster, remotePayload) {
+    let nextRoster = Array.isArray(localRoster) ? localRoster.slice() : [];
+    if (remotePayload && Array.isArray(remotePayload.roster) && remotePayload.roster.length > 0) {
+      remotePayload.roster.forEach(rw => {
+        if (rw && rw.id) nextRoster = upsertRosterWorker(nextRoster, rw);
+      });
+    }
+
+    let nextLogs = Array.isArray(localLogs) ? localLogs.slice() : [];
+    let syncedRows = 0;
+    if (remotePayload && Array.isArray(remotePayload.rows)) {
+      remotePayload.rows.forEach(row => {
+        if (!row || !row.shiftDate || !row.id) return;
+        const mem = nextRoster.find(m => m.id === String(row.id).toUpperCase());
+        nextLogs = upsertDailyRow(nextLogs, {
+          shiftDate: row.shiftDate,
+          id: row.id,
+          name: row.name || (mem ? mem.name : row.id),
+          role: row.role || (mem ? mem.role : 'General'),
+          floor: row.floor || '1F',
+          inTime: row.inTime || '',
+          outTime: row.outTime || '',
+          note: row.note || 'Google表格同步'
+        });
+        syncedRows++;
+      });
+    }
+
+    return { logs: nextLogs, roster: nextRoster, syncedRows };
+  }
+
   // ===== Roster CRUD =====
   function upsertRosterWorker(roster, worker) {
     const list = Array.isArray(roster) ? roster.slice() : [];
@@ -13397,6 +13623,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     patchFullDay,
     updatePunch,
     deletePunch,
+    upsertDailyRow,
+    deleteDailyRow,
+    buildSheetsSyncPayload,
+    buildSheetsPasteTSV,
+    mergeRemoteSheetData,
     upsertRosterWorker,
     deleteRosterWorker,
     buildDailyCSV,
@@ -13630,6 +13861,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   const QR = global.SiteQR;
   const Scan = global.SiteScanner;
 
+  const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1XNrOkgzblXiJ62xoOqKdCtV1mToZRYAq2prifHxTE3A/edit';
+
   const state = {
     mode: 'admin',
     lang: 'zh',
@@ -13640,6 +13873,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     roster: [],
     cfg: { ...C.DEFAULT_PAYROLL_CFG },
     pinCfg: { enabled: false, pin: '8888' },
+    syncCfg: { sheetUrl: DEFAULT_SHEET_URL, webhookUrl: '' },
     pinUnlocked: false,
     activePunch: null,
     qrTimer: null,
@@ -13716,6 +13950,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     state.roster = S.loadRoster(C.DEFAULT_ROSTER);
     state.cfg = Object.assign({}, C.DEFAULT_PAYROLL_CFG, S.getJSON(S.KEYS.PAYROLL_CFG, {}));
     state.pinCfg = Object.assign({ enabled: false, pin: '8888' }, S.getJSON(S.KEYS.PIN_CFG, {}));
+    state.syncCfg = Object.assign({ sheetUrl: DEFAULT_SHEET_URL, webhookUrl: '' }, S.getJSON(S.KEYS.SYNC_CFG, {}));
 
     const today = C.getDateStr(Date.now());
     const viewDateEl = document.getElementById('viewDateInput');
@@ -13780,6 +14015,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     document.getElementById('pinEnableChk').checked = !!state.pinCfg.enabled;
     document.getElementById('pinCodeInput').value = state.pinCfg.pin || '8888';
     document.getElementById('pinConfigRow').style.display = state.pinCfg.enabled ? 'block' : 'none';
+
+    const sUrlEl = document.getElementById('googleSheetUrlInput');
+    const wUrlEl = document.getElementById('syncWebhookInput');
+    if (sUrlEl) sUrlEl.value = state.syncCfg.sheetUrl || DEFAULT_SHEET_URL;
+    if (wUrlEl) wUrlEl.value = state.syncCfg.webhookUrl || '';
   }
 
   function checkNetwork() {
@@ -13856,6 +14096,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       btnProxyIn: 'btnProxyIn',
       btnProxyOut: 'btnProxyOut',
       subViewDailyBtn: 'viewDaily',
+      subViewSheetBtn: 'viewSheet',
       subViewRangeBtn: 'viewRange',
       lblTotalPay: 'lblTotalPay',
       lblRangePay: 'lblRangePay',
@@ -14025,7 +14266,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       `<option value="${esc(item.id)}">${esc(item.id)} · ${esc(item.name)}</option>`
     ).join('');
 
-    ['quickWorkerSelect', 'adminQuickSelect', 'patchWorkerSel'].forEach(id => {
+    ['quickWorkerSelect', 'adminQuickSelect', 'patchWorkerSel', 'sheetAddWorkerSel'].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
       const prev = el.value;
@@ -14426,15 +14667,183 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     a.click();
   }
 
-  // ===== Report Subviews (Daily + Range/Monthly) =====
+  // ===== Report Subviews (Daily + Editable Table + Range/Monthly) =====
   function setReportSubView(mode) {
     state.reportSubView = mode;
-    document.getElementById('subViewDailyBtn').classList.toggle('active', mode === 'daily');
-    document.getElementById('subViewRangeBtn').classList.toggle('active', mode === 'range');
-    document.getElementById('dailySubView').style.display = mode === 'daily' ? 'block' : 'none';
-    document.getElementById('rangeSubView').style.display = mode === 'range' ? 'block' : 'none';
+    document.getElementById('subViewDailyBtn')?.classList.toggle('active', mode === 'daily');
+    document.getElementById('subViewSheetBtn')?.classList.toggle('active', mode === 'sheet');
+    document.getElementById('subViewRangeBtn')?.classList.toggle('active', mode === 'range');
+    const dEl = document.getElementById('dailySubView');
+    const sEl = document.getElementById('sheetSubView');
+    const rEl = document.getElementById('rangeSubView');
+    if (dEl) dEl.style.display = mode === 'daily' ? 'block' : 'none';
+    if (sEl) sEl.style.display = mode === 'sheet' ? 'block' : 'none';
+    if (rEl) rEl.style.display = mode === 'range' ? 'block' : 'none';
     if (mode === 'daily') renderReport();
+    else if (mode === 'sheet') renderSheetTable();
     else renderRange();
+  }
+
+  function renderSheetTable() {
+    const body = document.getElementById('sheetTableBody');
+    const dateInput = document.getElementById('viewDateInput');
+    if (!body || !dateInput) return;
+    const targetDate = dateInput.value || C.getDateStr(Date.now());
+    const tag = document.getElementById('sheetDateTag');
+    if (tag) tag.textContent = targetDate;
+
+    const summary = C.analyzeDate(getAdminLogs(), targetDate, state.cfg, state.roster);
+    const floors = C.parseFloors(state.cfg);
+
+    if (!summary.people.length) {
+      body.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--ios-muted);padding:16px;">${esc(tr('noDataDate', { date: targetDate }))} · 点上方“➕ 表格新增一行”即可录入</td></tr>`;
+      return;
+    }
+
+    body.innerHTML = summary.people.map(p => {
+      const inVal = p.firstIn ? p.firstIn.timeStr.slice(0, 5) : '';
+      const outVal = p.lastOut ? p.lastOut.timeStr.slice(0, 5) : '';
+      const noteVal = Array.from(new Set(p.rawLogs.map(r => r.auditNote).filter(Boolean))).join('; ');
+      const flOpts = floors.map(f => `<option value="${esc(f)}" ${f === p.floor ? 'selected' : ''}>${esc(f)}</option>`).join('');
+      const payTxt = p.status === 'OK'
+        ? (p.calc.nat.rate > 0 ? 'RM ' + p.calc.pay.toFixed(2) : tr('ratePending'))
+        : '--';
+      return `
+        <tr data-wid="${esc(p.id)}" data-wname="${esc(p.name)}" data-wrole="${esc(p.role)}" data-sdate="${esc(targetDate)}">
+          <td>
+            <strong class="ltr">${esc(p.id)}</strong>
+            <div style="font-size:11px;color:var(--ios-muted);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(p.name)}</div>
+          </td>
+          <td><select class="st-floor" onchange="App.saveSheetRow(this)">${flOpts}</select></td>
+          <td><input type="time" class="st-in ltr" value="${esc(inVal)}" onchange="App.saveSheetRow(this)"></td>
+          <td><input type="time" class="st-out ltr" value="${esc(outVal)}" onchange="App.saveSheetRow(this)"></td>
+          <td class="ltr" style="white-space:nowrap;">${p.calc.netHours}h</td>
+          <td class="cell-pay ltr">${esc(payTxt)}</td>
+          <td><input type="text" class="st-note" value="${esc(noteVal)}" placeholder="备注..." onchange="App.saveSheetRow(this)"></td>
+          <td><button type="button" class="ios-btn-sm btn-red-soft" onclick="App.deleteSheetRow('${esc(p.id)}', '${esc(targetDate)}')">🗑️</button></td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function saveSheetRow(el) {
+    const trEl = el.closest('tr');
+    if (!trEl) return;
+    const row = {
+      id: trEl.dataset.wid,
+      name: trEl.dataset.wname,
+      role: trEl.dataset.wrole,
+      shiftDate: trEl.dataset.sdate,
+      floor: trEl.querySelector('.st-floor').value,
+      inTime: trEl.querySelector('.st-in').value,
+      outTime: trEl.querySelector('.st-out').value,
+      note: trEl.querySelector('.st-note').value
+    };
+    const next = C.upsertDailyRow(getAdminLogs(), row);
+    saveAdminLogs(next);
+    renderSheetTable();
+    renderReport();
+    renderRange();
+    showToast('✅ ' + tr('toastSaved'));
+  }
+
+  function addSheetQuickRow() {
+    const sel = document.getElementById('sheetAddWorkerSel');
+    const wid = sel ? sel.value : '';
+    const targetDate = document.getElementById('viewDateInput')?.value || C.getDateStr(Date.now());
+    const found = wid ? state.roster.find(r => r.id === wid) : state.roster[0];
+    if (!found) return showToast('请先在花名册选择或新增人员');
+
+    const next = C.upsertDailyRow(getAdminLogs(), {
+      id: found.id,
+      name: found.name,
+      role: found.role,
+      shiftDate: targetDate,
+      floor: C.parseFloors(state.cfg)[0],
+      inTime: state.cfg.shiftIn || '08:00',
+      outTime: state.cfg.shiftOut || '18:00',
+      note: '表格快捷新增'
+    });
+    saveAdminLogs(next);
+    renderSheetTable();
+    renderReport();
+    renderRange();
+    showToast(`✅ 已新增 ${found.id} ${found.name}`);
+  }
+
+  function deleteSheetRow(workerId, shiftDate) {
+    if (!confirm(`确定删除 ${workerId} 在 ${shiftDate} 的整行考勤记录？`)) return;
+    const next = C.deleteDailyRow(getAdminLogs(), workerId, shiftDate);
+    saveAdminLogs(next);
+    renderSheetTable();
+    renderReport();
+    renderRange();
+    showToast('🗑️ ' + tr('toastDeleted'));
+  }
+
+  function saveSyncCfg() {
+    state.syncCfg = {
+      sheetUrl: document.getElementById('googleSheetUrlInput')?.value.trim() || DEFAULT_SHEET_URL,
+      webhookUrl: document.getElementById('syncWebhookInput')?.value.trim() || ''
+    };
+    S.setJSON(S.KEYS.SYNC_CFG, state.syncCfg);
+    showToast('✅ ' + tr('toastSaved'));
+  }
+
+  function openGoogleSheet() {
+    const url = state.syncCfg.sheetUrl || DEFAULT_SHEET_URL;
+    window.open(url, '_blank', 'noopener');
+  }
+
+  function copyForGoogleSheet() {
+    const targetDate = document.getElementById('viewDateInput')?.value || C.getDateStr(Date.now());
+    const tsv = C.buildSheetsPasteTSV(getAdminLogs(), state.cfg, state.roster, targetDate);
+    if (!tsv) return showToast(tr('noDataDate', { date: targetDate }));
+    copyText(tsv);
+  }
+
+  async function pushToGoogleSheet() {
+    const url = (document.getElementById('syncWebhookInput')?.value || state.syncCfg.webhookUrl || '').trim();
+    if (!url) return showToast('请先填写 Apps Script Web App 同步网址（或直接用“复制今日行粘贴”）');
+    const payload = C.buildSheetsSyncPayload(getAdminLogs(), state.cfg, state.roster);
+    try {
+      showToast('☁️ 正在推送到 Google 表格...');
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+      if (data && data.ok) {
+        showToast(`✅ 已同步 ${data.upserted || 0} 条考勤、${data.addedRoster || 0} 名新员工到 Google 表格`);
+      } else {
+        showToast('❌ 推送失败：' + (data && data.error ? data.error : '请检查脚本部署权限'));
+      }
+    } catch (err) {
+      showToast('❌ 网络不可达或同步网址未开启“所有人”访问权限');
+    }
+  }
+
+  async function pullFromGoogleSheet() {
+    const url = (document.getElementById('syncWebhookInput')?.value || state.syncCfg.webhookUrl || '').trim();
+    if (!url) return showToast('请先填写 Apps Script Web App 同步网址');
+    try {
+      showToast('☁️ 正在从 Google 表格拉取最新数据...');
+      const resp = await fetch(url);
+      const remote = await resp.json();
+      if (!remote || !remote.ok) throw new Error('Invalid response');
+      const merged = C.mergeRemoteSheetData(getAdminLogs(), state.roster, remote);
+      state.roster = merged.roster;
+      S.saveRoster(state.roster);
+      saveAdminLogs(merged.logs);
+      syncRosterDropdowns();
+      renderSheetTable();
+      renderReport();
+      renderRange();
+      showToast(`✅ 已从 Google 表格同步 ${merged.syncedRows} 条考勤，花名册共 ${state.roster.length} 人`);
+    } catch (err) {
+      showToast('❌ 拉取失败，请检查网络及 Apps Script 网址');
+    }
   }
 
   function shiftViewDate(deltaDays) {
@@ -15010,6 +15419,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     openPillarModal,
     downloadPillarPNG,
     setReportSubView,
+    renderSheetTable,
+    saveSheetRow,
+    addSheetQuickRow,
+    deleteSheetRow,
+    saveSyncCfg,
+    openGoogleSheet,
+    copyForGoogleSheet,
+    pushToGoogleSheet,
+    pullFromGoogleSheet,
     shiftViewDate,
     jumpToday,
     setQuickRange,
